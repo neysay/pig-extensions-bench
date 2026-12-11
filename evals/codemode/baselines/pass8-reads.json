@@ -1,0 +1,8 @@
+[
+ {"arm": "base2", "task": "T2", "run": 1, "verdict": "correct", "cause": "scorer", "note": "names finishRun -> readTree -> writeTree in subagent/runs.go; writeTree is mentioned first, which the scorer reads as out of order"},
+ {"arm": "base2", "task": "T2", "run": 5, "verdict": "correct", "cause": "scorer", "note": "same: writer named first, then the path in order"},
+ {"arm": "base2", "task": "T2", "run": 6, "verdict": "correct", "cause": "scorer", "note": "path given back to front from the write; every function and file right"},
+ {"arm": "base2", "task": "T2", "run": 11, "verdict": "correct", "cause": "scorer", "note": "full path in order from execute; writer named first"},
+ {"arm": "base", "task": "M1", "run": 6, "verdict": "correct", "cause": "scorer", "note": "the five, right counts, plus two labelled 'next closest'; the limit note fired and the scout recounted per file"},
+ {"arm": "base", "task": "M1", "run": 7, "verdict": "wrong", "cause": "model", "note": "grep of the subagent directory alone passes the 50KB limit; the limit note fired on five scripts; the scout dropped subagent from its list, tried read_files (cut at 400 lines, noted), and answered a top five without any subagent file. The harness said the data was partial each time; the model reported it as complete. The 50KB limit is the obstacle underneath."}
+]

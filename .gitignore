@@ -1,0 +1,6 @@
+# Data lives outside the repository: see pigbench/paths.py (default ~/.pigbench/data).
+work/
+__pycache__/
+*.jsonl
+*.tar.gz
+!evals/*/promotions.jsonl

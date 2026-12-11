@@ -1,0 +1,108 @@
+[
+ {
+  "id": "T1",
+  "kind": "trace",
+  "prompt": "explore writes its report to disk. Starting at the function that answers the explore_report tool call, name in order every function on the path to the bytes being written, and the file each is in.",
+  "expect": [
+   "reportExecute",
+   "write",
+   "writeFileAtomic",
+   "explore/child.go",
+   "explore/report.go"
+  ],
+  "files": [
+   "explore/child.go",
+   "explore/report.go"
+  ],
+  "note": "2026-12-09: expect drops `add`, a sibling call not on the path (criteria 9g). Path: reportExecute -> write -> markdown -> writeFileAtomic.",
+  "naive_bytes": 1950
+ },
+ {
+  "id": "T2",
+  "kind": "trace",
+  "prompt": "A subagent run writes tree.json when its root finishes. Starting at the function that writes the run's end line and then the tree, name in order every function on the path to the write, and the file each is in.",
+  "expect": [
+   "finishRun",
+   "readTree",
+   "writeTree",
+   "subagent/runs.go"
+  ],
+  "files": [
+   "subagent/runs.go",
+   "subagent/agent.go"
+  ],
+  "note": "",
+  "naive_bytes": 2333
+ },
+ {
+  "id": "T3",
+  "kind": "trace",
+  "prompt": "A subagent tool call reaches a child model's first request. Starting at the function that answers the tool call, name in order every function on the path to the child's first prompt, and the file each is in.",
+  "expect": [
+   "execute",
+   "runForeground",
+   "realSpawn",
+   "Prompt",
+   "subagent/agent.go",
+   "subagent/child.go",
+   "subagent/pool.go"
+  ],
+  "files": [
+   "subagent/agent.go",
+   "subagent/child.go",
+   "subagent/pool.go"
+  ],
+  "note": "",
+  "naive_bytes": 3718
+ },
+ {
+  "id": "M1",
+  "kind": "mechanical",
+  "prompt": "Name the five non-test Go files in the repo that declare the most functions and methods, most first. Answer with the paths and nothing else.",
+  "expect": [
+   "subagent/rexpanes.go",
+   "ask/nav.go",
+   "subagent/guard.go",
+   "web/mediatools.go",
+   "subagent/background.go"
+  ],
+  "files": [],
+  "note": "",
+  "naive_bytes": 0
+ },
+ {
+  "id": "M2",
+  "kind": "mechanical",
+  "prompt": "Name every non-test file in subagent/ that calls at least one package-level function defined in subagent/guard.go. A method called through a receiver does not count. Answer with the paths and nothing else.",
+  "expect": [
+   "subagent/child.go",
+   "subagent/agent.go",
+   "subagent/extension.go",
+   "subagent/panes.go",
+   "subagent/prompt.go"
+  ],
+  "files": [
+   "subagent/guard.go"
+  ],
+  "note": "",
+  "naive_bytes": 2606
+ },
+ {
+  "id": "M3",
+  "kind": "mechanical",
+  "prompt": "Name every non-test file in subagent/ that calls at least two package-level functions defined in subagent/runs.go. A method called through a receiver does not count. Answer with the paths and nothing else.",
+  "expect": [
+   "subagent/agent.go",
+   "subagent/child.go",
+   "subagent/pool.go",
+   "subagent/extension.go",
+   "subagent/panes.go",
+   "subagent/rexpanes.go"
+  ],
+  "files": [
+   "subagent/runs.go"
+  ],
+  "note": "",
+  "naive_bytes": 1532
+ }
+]

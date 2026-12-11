@@ -1,0 +1,154 @@
+{
+ "arms": {
+  "base": {
+   "cells": {
+    "M1": {
+     "n": 12,
+     "seconds": 960.7,
+     "tokens": 942617,
+     "tokens_median": 64407.0,
+     "turns": 99
+    },
+    "M2": {
+     "n": 12,
+     "seconds": 898.3,
+     "tokens": 1274087,
+     "tokens_median": 103028.0,
+     "turns": 79
+    },
+    "M3": {
+     "n": 12,
+     "seconds": 902.2,
+     "tokens": 1063174,
+     "tokens_median": 78901.0,
+     "turns": 79
+    },
+    "T1": {
+     "n": 12,
+     "seconds": 736.6,
+     "tokens": 1104415,
+     "tokens_median": 92137.0,
+     "turns": 92
+    },
+    "T2": {
+     "n": 12,
+     "seconds": 685.7,
+     "tokens": 943537,
+     "tokens_median": 71389.0,
+     "turns": 82
+    },
+    "T3": {
+     "n": 12,
+     "seconds": 1267.7,
+     "tokens": 3174713,
+     "tokens_median": 248529.5,
+     "turns": 176
+    }
+   },
+   "verified": {
+    "M1": 11,
+    "M2": 12,
+    "M3": 12,
+    "T1": 12,
+    "T2": 12,
+    "T3": 12
+   }
+  },
+  "base2": {
+   "cells": {
+    "M1": {
+     "n": 12,
+     "seconds": 706.2,
+     "tokens": 685844,
+     "tokens_median": 48993.5,
+     "turns": 78
+    },
+    "M2": {
+     "n": 12,
+     "seconds": 863.6,
+     "tokens": 1281814,
+     "tokens_median": 108793.5,
+     "turns": 80
+    },
+    "M3": {
+     "n": 12,
+     "seconds": 956.2,
+     "tokens": 1215289,
+     "tokens_median": 98329.5,
+     "turns": 81
+    },
+    "T1": {
+     "n": 12,
+     "seconds": 695.3,
+     "tokens": 1054604,
+     "tokens_median": 86137.0,
+     "turns": 83
+    },
+    "T2": {
+     "n": 12,
+     "seconds": 769.6,
+     "tokens": 1155337,
+     "tokens_median": 93998.5,
+     "turns": 93
+    },
+    "T3": {
+     "n": 12,
+     "seconds": 1255.6,
+     "tokens": 2987295,
+     "tokens_median": 237523.0,
+     "turns": 161
+    }
+   },
+   "verified": {
+    "M1": 12,
+    "M2": 12,
+    "M3": 12,
+    "T1": 12,
+    "T2": 12,
+    "T3": 12
+   }
+  }
+ },
+ "controls": [
+  "base",
+  "base2"
+ ],
+ "corpus": "f96aed6",
+ "date": "2026-12-10",
+ "eval": "codemode",
+ "gap": {
+  "mechanical": {
+   "seconds": 235.19999999999982,
+   "tokens": 96931,
+   "turns": 18
+  },
+  "trace": {
+   "seconds": 30.5,
+   "tokens": 25429,
+   "turns": 13
+  }
+ },
+ "kinds": {
+  "M1": "mechanical",
+  "M2": "mechanical",
+  "M3": "mechanical",
+  "T1": "trace",
+  "T2": "trace",
+  "T3": "trace"
+ },
+ "model": "omlx/DeepSeek-V4.1-Flash-1017-oQ4e-mtp",
+ "pig": "1.7.0",
+ "results": "results-pass8.jsonl",
+ "results_sha": "cc3c63692d27fef1",
+ "scorer_sha": "a5d1d536bcc5d0d1",
+ "tasks": [
+  "T1",
+  "T2",
+  "T3",
+  "M1",
+  "M2",
+  "M3"
+ ],
+ "tasks_sha": "7cc67a0ab047fe93",
+ "tree": "5d2c0e96f9f5"
+}

@@ -1,0 +1,156 @@
+{
+ "name": "codemode",
+ "about": "Does giving a scout codemode cut the tokens it processes without costing turns or accuracy? Since the mixed promotion (CRITERIA section 19) the default is mixed, so base and base2 are mixed children and the variants add one sentence each.",
+ "tool": "scout",
+ "breadth": "medium",
+ "runs": 5,
+ "max_void_retries": 2,
+ "model": "omlx/DeepSeek-V4.1-Flash-1017-oQ4e-mtp",
+ "corpus": {
+  "repo": "~/work/src/go/pig-extensions",
+  "commit": "f96aed6",
+  "about": "the repository the child reads"
+ },
+ "tree": {
+  "default": {
+   "file": "trees/tree-arm10.tar.gz",
+   "sha": "arm10-5d2c0e96f9f5",
+   "about": "the code under test; the tree with the mixed default (CRITERIA section 19)"
+  }
+ },
+ "packages": [
+  "ask",
+  "scout",
+  "explore",
+  "researcher",
+  "tool-policy",
+  "devtools-read"
+ ],
+ "linked_extensions": [
+  "devtools-read"
+ ],
+ "settings": {
+  "subagents.panes": "off",
+  "subagents.nudge": null,
+  "subagents.codemode": null
+ },
+ "neutral_line": "Answer from the files themselves. The repository is the current directory; read inside it only.",
+ "tasks": "tasks.json",
+ "arms": {
+  "base": {
+   "settings": {}
+  },
+  "base2": {
+   "settings": {}
+  },
+  "cm-recipe": {
+   "settings": {
+    "subagents.codemode": "mixed-recipe"
+   }
+  },
+  "cm-batch": {
+   "settings": {
+    "subagents.codemode": "mixed-batch"
+   }
+  },
+  "cm-batch2": {
+   "settings": {
+    "subagents.codemode": "mixed-batch2"
+   }
+  }
+ },
+ "controls": [
+  "base",
+  "base2"
+ ],
+ "void": [
+  {
+   "rule": "status",
+   "arms": "*",
+   "is": "cancelled",
+   "reason": "cancelled"
+  },
+  {
+   "rule": "tool_declared",
+   "arms": "*",
+   "tools": [
+    "codemode"
+   ],
+   "reason": "the mixed layout did not apply: the child was not given codemode"
+  },
+  {
+   "rule": "direct_calls_only",
+   "arms": [
+    "base",
+    "base2",
+    "cm-recipe",
+    "cm-batch",
+    "cm-batch2"
+   ],
+   "tools": [
+    "read",
+    "grep",
+    "find",
+    "ls",
+    "ask",
+    "codemode"
+   ],
+   "reason": "a mixed child called a hidden tool directly"
+  },
+  {
+   "rule": "max_first_request",
+   "arms": [
+    "base",
+    "base2",
+    "cm-recipe",
+    "cm-batch",
+    "cm-batch2"
+   ],
+   "tokens": 6000,
+   "reason": "the mixed layout did not apply: the first request is over 6,000 tokens"
+  }
+ ],
+ "scorer": "score_v4",
+ "scored": {
+  "mechanical": "answer",
+  "trace": "report",
+  "about": "default by task kind; a task's own \"scored\" field overrides"
+ },
+ "lines": {
+  "group_lines": {
+   "trace": {
+    "tokens_max_share_of_base": 0.9
+   },
+   "mechanical": {
+    "tokens_max_share_of_base": 1.05
+   }
+  },
+  "turns_within_control_gap": true,
+  "effect_over_control_gaps": 2,
+  "facts_within_runs_of_base": 1,
+  "judge_task_only_if_controls_within": 1,
+  "no_worse_factor": 1.1,
+  "about": "CRITERIA section 19: tokens_max_share_of_base 0.75 was written for a base without scripts and is retired. A variant's bars are section 16/18's, against base per group: trace at most 90%, mechanical at most 105%, accuracy per section 12. audit.py must read group_lines before the next pass."
+ },
+ "judged": {
+  "mechanical": [
+   "tokens",
+   "facts",
+   "total_correct"
+  ],
+  "trace": [
+   "tokens",
+   "facts",
+   "total_correct"
+  ],
+  "about": "CRITERIA section 19: a variant is judged on its group's token bar (trace 0.90, mechanical 1.05), the per-task facts bar (facts_within_runs_of_base), and section 12's total-correctness clause. Turns are reported, not judged: pass 7 showed turns do not track tokens. effect_over_control_gaps is retired as a line for the same reason: a bar of 105% of base and 'cheaper than base by two control gaps' contradict each other."
+ },
+ "contained": {
+  "allow": [],
+  "about": "paths outside its work directory a scout may read: none. A run that names any other path is void."
+ },
+ "sandbox": {
+  "profile": true,
+  "about": "run the scout under sandbox-exec: the home closed, the run directory and the agent and session directories open"
+ }
+}
