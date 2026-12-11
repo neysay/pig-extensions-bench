@@ -31,8 +31,11 @@ def read(path):
     scripts     one dict per codemode result: code, chars, error, cut, refused
     report      the last assistant text
     system      the system message's sections and declared tools
+    models      Counter of "provider/model" over the assistant messages: the
+                model the session really ran on, whatever the row says
     """
     turns, names, requests, scripts, pending, report = 0, collections.Counter(), [], [], {}, ""
+    models = collections.Counter()
     system = {"sections": {}, "tools": []}
     for msg in messages(path):
         role = msg.get("role")
@@ -40,6 +43,8 @@ def read(path):
             system["sections"] = msg.get("sections") or {}
             system["tools"] = [t for t in (msg.get("toolsAdded") or []) if isinstance(t, dict)]
         elif role == "assistant":
+            if msg.get("model"):
+                models["/".join(x for x in (msg.get("provider"), msg.get("model")) if x)] += 1
             use = msg.get("usage") or {}
             if use.get("input") is not None:
                 requests.append((use.get("input") or 0) + (use.get("cacheRead") or 0))
@@ -62,7 +67,8 @@ def read(path):
                             "error": bool(msg.get("isError")), "cut": CUT_MARK in text, "refused": refused})
     return {"turns": turns, "calls": sum(names.values()), "names": dict(names), "requests": requests,
             "tokens": sum(requests), "first": requests[0] if requests else 0,
-            "last": requests[-1] if requests else 0, "scripts": scripts, "report": report, "system": system}
+            "last": requests[-1] if requests else 0, "scripts": scripts, "report": report, "system": system,
+            "models": dict(models)}
 
 
 def cwd(path):

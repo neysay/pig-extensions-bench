@@ -528,6 +528,9 @@ def run(ev, arm, task, n, out):
             rec["child_tokens"] = s["tokens"]
             rec["prompt_tokens"] = s["first"]
             rec["child_tools"] = [t.get("name") for t in s["system"]["tools"]]
+            # What the child answered on, read from its session. "model" above
+            # is the parent's --model; an unpinned child runs on the host default.
+            rec["child_model"] = ", ".join(sorted(s.get("models") or {})) or None
             rec["scripts"] = len(s["scripts"])
             rec["cut_scripts"] = sum(1 for q in s["scripts"] if q["cut"])
             rec["refused_calls"] = sum(q["refused"] for q in s["scripts"])

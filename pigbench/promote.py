@@ -43,6 +43,9 @@ from pigbench import audit
 # bench_sha and eval_sha are written by the runner from snapshots taken when the
 # pass starts; rows from before they existed carry none, which is one value.
 SAME = ("tree", "corpus", "tasks_sha", "scorer_sha", "model", "pig", "config_sha", "bench_sha", "eval_sha")
+# "model" in a row is the parent's --model. The model a child answered on is
+# checked per row from its session (audit.wrong_model): a mismatch is an arm
+# breach, which `contained` refuses.
 # What a later pass may differ in from its baseline: these are the changes
 # regress exists to measure, or (bench, eval) ones tasks_sha and scorer_sha
 # already cover where they matter. Each difference is printed.

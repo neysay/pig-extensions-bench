@@ -31,8 +31,13 @@ def void_reasons(ev, arm, s, status=None):
       tool_not_called    {"tools": [...]}          the child never called these
       direct_calls_only  {"tools": [...]}          the child called nothing outside these
       max_first_request  {"tokens": N}             the first request is at most N tokens
+
+    One rule needs no entry: a child that answered on a model other than the
+    eval's "model" did not measure the eval. The parent is started with
+    --model, but a child with no model pinned runs on the host's default
+    (settings.json), so the two differ whenever that default is changed.
     """
-    out = []
+    out = wrong_model(ev, s)
     declared = {t.get("name") for t in s["system"]["tools"]} if s else set()
     for rule in ev.get("void") or []:
         if rule.get("arms") != "*" and arm not in (rule.get("arms") or []):
@@ -55,6 +60,15 @@ def void_reasons(ev, arm, s, status=None):
         if hit:
             out.append(why)
     return out
+
+
+def wrong_model(ev, s):
+    """["the child ran on X; the eval names Y"] when a session's model is not the eval's, else []."""
+    want = ev.get("model")
+    ran = sorted((s or {}).get("models") or {})
+    if not want or not ran or ran == [want]:
+        return []
+    return ["the child ran on %s; the eval names %s" % (", ".join(ran), want)]
 
 
 def find_session(path, results):

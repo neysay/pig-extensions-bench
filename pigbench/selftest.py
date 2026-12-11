@@ -47,6 +47,12 @@ def main(argv=None):
         want("void only", audit.void_reasons(ev, "only", s, "ok"), ["direct"])
         want("void mixed", audit.void_reasons(ev, "mixed", s, "ok"), ["big"])
         want("void base", audit.void_reasons(ev, "base", s, "ok"), [])
+        want("child on the eval's model", audit.wrong_model({"model": "omlx/m"}, {"models": {"omlx/m": 9}}), [])
+        want("child on another model", audit.wrong_model({"model": "omlx/m"}, {"models": {"omlx/other": 9}}),
+             ["the child ran on omlx/other; the eval names omlx/m"])
+        want("child on two models", len(audit.wrong_model({"model": "omlx/m"}, {"models": {"omlx/m": 5, "omlx/other": 4}})), 1)
+        want("a session with no model recorded is not judged", audit.wrong_model({"model": "omlx/m"}, {"models": {}}), [])
+        want("session models read", s.get("models"), {})
         G = {"group_lines": {"trace": {"tokens_max_share_of_base": 0.9}}, "tokens_max_share_of_base": 0.75}
         want("token bar of a kind", audit.token_bar(G, "trace"), 0.9)
         want("token bar falls back", audit.token_bar(G, "mechanical"), 0.75)
