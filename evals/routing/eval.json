@@ -1,0 +1,89 @@
+{
+ "name": "routing",
+ "about": "Given a request that names no tool, does the main model's first action go to the right place: read it itself, scout (this machine), researcher (the web) or explore (both, or a web answer that has to be checked)? base and base2 carry the tool wording of commit d68fc77 on the code of 911f247; routed is 911f247, which carries the routing rule as the first guideline of all three tools.",
+ "subject": "parent",
+ "stop": "decision",
+ "stop_on": ["scout", "researcher", "explore", "web_fetch", "web_search"],
+ "window": 3,
+ "task_defaults": {"turn_weights": [1, 0.6, 0.3]},
+ "tool": "scout",
+ "tools": ["scout", "researcher", "explore", "read", "grep", "find", "ls", "bash", "web_fetch", "web_search"],
+ "prompt": "{task}",
+ "run_dir": "random",
+ "run_root": "~/.pigbench/runs",
+ "scratch": "Temporary files go in ../scratch, which exists and is writable (its full path is {path}). /tmp and the home directory are not available here: a command that writes there fails.",
+ "runs": 5,
+ "max_void_retries": 2,
+ "timeout": 600,
+ "models": [
+  "omlx/DeepSeek-V4.1-Flash-1017-oQ4e-mtp",
+  "omlx/Inkling-2-Mini-oQ4e-mtp"
+ ],
+ "corpus": {
+  "repo": "~/work/src/go/pig-extensions",
+  "commit": "911f247",
+  "about": "the repository the parent is started in"
+ },
+ "tree": {
+  "default": {
+   "file": "trees/tree-base-911f247.tar.gz",
+   "sha": "base-da9a67c6eff0",
+   "about": "git archive of 911f247 with three files put back to the wording before the routing rule: scout/definition.go, researcher/definition.go, explore/definition.go. Nothing else differs from routed"
+  },
+  "routed": {
+   "file": "trees/tree-routed-911f247.tar.gz",
+   "sha": "routed-141448728ecd",
+   "about": "git archive of 911f247: the routing rule as the first guideline of all three tools, scout as the reader of this machine, explore for both, no lookup depth"
+  }
+ },
+ "packages": ["ask", "scout", "explore", "researcher", "tool-policy", "devtools-read", "web"],
+ "linked_extensions": ["devtools-read"],
+ "settings": {
+  "subagents.panes": "off",
+  "subagents.nudge": null
+ },
+ "tasks": "tasks.json",
+ "arms": {
+  "base": {"settings": {}},
+  "base2": {"settings": {}},
+  "routed": {"settings": {}}
+ },
+ "controls": ["base", "base2"],
+ "void": [
+  {"rule": "tool_declared", "arms": "*",
+   "tools": ["scout", "researcher", "explore", "read", "web_fetch", "web_search"],
+   "reason": "the parent was not offered every route"}
+ ],
+ "scorer": "score_route_v1",
+ "scored": {
+  "self": "decision", "scout": "decision", "researcher": "decision", "explore": "decision",
+  "about": "every task is scored on where the parent's opening ended: its first three turns, or sooner if it called an agent or a web tool, or answered"
+ },
+ "scored_args": ["breadth", "depth"],
+ "lines": {
+  "points_floor_share": 0.5,
+  "facts_within_runs_of_base": 1,
+  "judge_task_only_if_controls_within": 1,
+  "about": "Frozen 2026-12-11, see baselines/CRITERIA.md. Per kind: points no fewer than base less the control gap, and at least half of the points there were to have."
+ },
+ "judged": {
+  "self": ["points", "floor"],
+  "scout": ["points", "floor"],
+  "researcher": ["points", "floor"],
+  "explore": ["points", "floor"],
+  "about": "points only: how right the route was and how soon it was taken. The count of best routes is reported. Tokens are the parent's first request, which is the prompt cost of the tool descriptions: reported, not judged."
+ },
+ "contained": {
+  "by": "sandbox_log",
+  "allow": ["~/.pig/docs"],
+  "ignore": ["^\\S+ file-write-data /dev/dtracehelper$", "^pig file-read-data /Users/[^/]+/[.]agents/skills$", "^(rg|fd) file-read-data /Users/[^/]+/[.]gitconfig$"],
+  "about": "The wall is what contains a run: it can read its own directory, its scratch directory, PiG's documentation and the named system directories, and nothing else. An attempt the wall refuses is read from the kernel's sandbox log, flagged per arm, and the row is kept and scored: the run saw nothing. allow is used only by the cross-check that lists calls naming an outside path. ignore names three refusals that are not the subject's, each as process, operation and path: every program writes to /dev/dtracehelper as it starts, PiG looks for a skills directory in the home directory on its own, and the grep and find tools' programs (rg, fd) read the home directory's .gitconfig for ignore rules on every search."
+ },
+ "sandbox": {
+  "profile": true,
+  "network": "localhost:8787",
+  "pig_state": "read",
+  "reads": "closed",
+  "about": "tighter than codemode's wall. Network: the one loopback port the model server listens on, and no other; the parent has a shell, and other local services are not its to reach. reads closed: nothing of the system is readable but the directories the runner names (run.SYSTEM_CLOSED), so /opt, /Applications, /etc and the rest are shut by decision and not open by omission."
+ }
+}

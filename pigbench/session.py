@@ -71,6 +71,104 @@ def read(path):
             "models": dict(models)}
 
 
+def first_action(path):
+    """What a session did first: the tool calls of its first assistant message.
+
+    Returns None while the session has no assistant message, else
+    {"calls": [(tool, arguments), ...]}; an empty list means it answered in
+    text and called nothing. An eval whose subject is the parent reads its
+    choice from here, and a run stopped at the first call is stopped when this
+    stops being None.
+    """
+    for msg in messages(path):
+        if msg.get("role") != "assistant":
+            continue
+        return {"calls": [(b.get("name"), b.get("arguments") or {}) for b in _blocks(msg)
+                          if isinstance(b, dict) and b.get("type") == "toolCall"]}
+    return None
+
+
+def assistant_times(path):
+    """When each assistant message of a session was written, in order, as
+    seconds since the epoch (None for one whose time cannot be read).
+
+    PiG writes a message when the model has finished it and before it runs the
+    calls in it: nothing before the first was the model's doing, and what a
+    call started runs after its own message's time.
+    """
+    import datetime
+    out = []
+    for line in open(path, errors="ignore"):
+        try:
+            entry = json.loads(line)
+        except Exception:
+            continue
+        if entry.get("type") == "message" and (entry.get("message") or {}).get("role") == "assistant":
+            try:
+                out.append(datetime.datetime.fromisoformat(str(entry.get("timestamp")).replace("Z", "+00:00")).timestamp())
+            except ValueError:
+                out.append(None)
+    return out
+
+
+def decision(path, stop_on=(), window=3):
+    """Where a session's opening ended, or None while it has not.
+
+    The opening is the session's first `window` assistant turns. It ends at the
+    first of: a turn that calls a tool named in stop_on (end "call"), a turn
+    that calls nothing (end "answer"), and turn `window` itself (end "window").
+    Returns {"turn": N, "end": ..., "calls": the ending turn's calls,
+    "used": every tool name called up to and including that turn}.
+
+    A tool in stop_on is a choice of where the work goes; the others are the
+    session working for itself, which may come before the choice.
+    """
+    turn, used = 0, []
+    for msg in messages(path):
+        if msg.get("role") != "assistant":
+            continue
+        turn += 1
+        calls = [(b.get("name"), b.get("arguments") or {}) for b in _blocks(msg)
+                 if isinstance(b, dict) and b.get("type") == "toolCall"]
+        used += [name for name, _ in calls]
+        end = "answer" if not calls else "call" if any(name in stop_on for name, _ in calls) else "window" if turn >= window else None
+        if end:
+            return {"turn": turn, "end": end, "calls": calls, "used": used}
+    return None
+
+
+def decision_text(found, args=()):
+    """A decision as one line a scorer reads: "turn=2 end=call; scout breadth=medium".
+
+    After the head come the ending turn's calls as action_text writes them when
+    the opening ended at a call, and otherwise the names of every tool the
+    opening used, so "worked for itself" and "answered without looking" differ.
+    """
+    if not found:
+        return ""
+    head = "turn=%d end=%s" % (found["turn"], found["end"])
+    if found["end"] == "call":
+        return head + "; " + action_text({"calls": found["calls"]}, args)
+    return head + "; " + ("; ".join(found["used"]) if found["used"] else "(none)")
+
+
+def action_text(action, args=()):
+    """A first action as one line a scorer reads: "scout breadth=medium; read".
+
+    Each call is its tool name followed by the named arguments it carried, in
+    the order `args` lists them; calls are joined with "; ". No call at all is
+    "(none)". The arguments named are the eval's ("scored_args"), so the line
+    holds a preset and never a task text.
+    """
+    if not action or not action["calls"]:
+        return "(none)"
+    out = []
+    for name, given in action["calls"]:
+        given = given if isinstance(given, dict) else {}
+        out.append(" ".join([str(name)] + ["%s=%s" % (k, given[k]) for k in args if given.get(k) is not None]))
+    return "; ".join(out)
+
+
 def cwd(path):
     """The directory the session ran in, from its header line."""
     for line in open(path, errors="ignore"):

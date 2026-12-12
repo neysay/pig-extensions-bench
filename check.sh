@@ -13,14 +13,19 @@ for ev in evals/*/; do
 done
 step "session parser and audit self-test" "$PY" -m pigbench.selftest
 step "promote rules self-test" "$PY" -m pigbench.promotetest
-step "run loads an eval and thaws its trees" "$PY" -m pigbench.run evals/codemode --arm base --task M1 --run 1 --check
-step "drive plans a pass without running it" "$PY" -m pigbench.drive evals/codemode --dry-run --runs 1
+for ev in evals/*/; do
+  step "$ev run loads the eval and thaws its trees" "$PY" -m pigbench.run "${ev%/}" --arm - --task - --run 1 --check
+  step "$ev drive plans a pass without running it" "$PY" -m pigbench.drive "${ev%/}" --dry-run --runs 1
+done
 if [ "$(uname -s)" = Darwin ]; then
-  PROFILE=$("$PY" -m pigbench.run evals/codemode --arm base --task T1 --run 0 --write-profile)
-  J=$("$PY" -m pigbench.paths codemode | awk '$1 == "journal" {print $2}')
-  S=$("$PY" -m pigbench.paths codemode | awk '$1 == "scratch" {print $2}')
-  step "the sandbox profile holds" "$PY" -m pigbench.sandboxcheck "$PROFILE" \
-    --run-dir "${TMPDIR:-/tmp}/pigbench-runs/codemode/base-T1-0/repo" \
-    --sessions "$J/sessions/base-T1-0" --agent "$S/agents/base" --tree "$S/trees/base"
+  for ev in evals/*/; do
+    # The profile the runner would write for one slot of this eval, and the
+    # directories that slot uses: profile, run, sessions, agent, tree, network, scratch, pig_state, reads, log tag.
+    P=$("$PY" -m pigbench.run "${ev%/}" --arm base --task check --run 0 --write-profile --paths)
+    step "$ev the sandbox profile holds" "$PY" -m pigbench.sandboxcheck "$(echo "$P" | sed -n 1p)" \
+      --run-dir "$(echo "$P" | sed -n 2p)" --sessions "$(echo "$P" | sed -n 3p)" \
+      --agent "$(echo "$P" | sed -n 4p)" --tree "$(echo "$P" | sed -n 5p)" --network "$(echo "$P" | sed -n 6p)" --scratch "$(echo "$P" | sed -n 7p)" --pig-state "$(echo "$P" | sed -n 8p)" \
+      --reads "$(echo "$P" | sed -n 9p)" --log-tag "$(echo "$P" | sed -n 10p)"
+  done
 fi
 if [ $fail = 0 ]; then echo "check: the bench is sound"; else echo "check: FAILED"; exit 1; fi

@@ -6,7 +6,11 @@ slow drift in the machine or the provider hits the arms together instead of one
 arm's block. Resumable means a row already written for a slot is skipped; a void
 row is retried, up to the eval's max_void_retries, and the retry is the next row.
 
-Usage: python3 -m pigbench.drive <eval-dir> [--tasks T1,M1] [--runs 5] [--arms base,cm-mixed]
+An eval with several models is one pass a model, each with its own results
+file, run one after the other: a comparison is made inside one model, so the
+models are not interleaved, and a local server loads each model once.
+
+Usage: python3 -m pigbench.drive <eval-dir> [--tasks T1,M1] [--runs 5] [--arms base,cm-mixed] [--model M]
 """
 import argparse
 import datetime
@@ -194,6 +198,10 @@ def state(path, arm, task, n):
     return ("void" if rows else "open"), len(rows)
 
 
+# The exit status of a pass that stopped itself: see --halt-after.
+HALTED = 3
+
+
 def main(argv):
     p = argparse.ArgumentParser()
     p.add_argument("eval_dir")
@@ -202,11 +210,29 @@ def main(argv):
     p.add_argument("--runs", type=int, default=None)
     p.add_argument("--out", default=None)
     p.add_argument("--dry-run", action="store_true", help="print the plan and stop")
+    p.add_argument("--model", default=None, help="one of the eval's models; default every model, one pass each")
+    p.add_argument("--halt-after", type=int, default=4,
+                   help="stop the pass when this many slots in a row are given up on (0: never). Slots that fail "
+                        "one after another mean the bench is broken, not the runs")
     a = p.parse_args(argv)
-    ev = audit.load_eval(a.eval_dir)
+    ev = audit.load_eval(a.eval_dir, a.model)
+    if a.model is None and len(ev["models"]) > 1:
+        if a.out:
+            raise SystemExit("--out names one results file and this eval has %d models: give --model too" % len(ev["models"]))
+        worst = 0
+        for model in ev["models"]:
+            print("model %s" % model, flush=True)
+            worst = max(worst, main(list(argv) + ["--model", model]))
+            if worst == HALTED:
+                break
+        return worst
+    # A slot's pid file is named for its arm; with several models the model is
+    # part of the name, as it is of the runner's slot directories.
+    several = len(ev["models"]) > 1
+    tag = lambda arm: "%s-%s" % (audit.model_slug(ev["model"]), arm) if several else arm
     work = runmod.work_dir(ev)
     journal = runmod.journal_dir(ev)
-    out = a.out or os.path.join(journal, "results.jsonl")
+    out = a.out or os.path.join(journal, audit.results_name(ev))
     arms = [x for x in (a.arms.split(",") if a.arms else ev["arms"]) if x]
     for arm in arms:
         if arm not in ev["arms"]:
@@ -233,6 +259,8 @@ def main(argv):
     hold = lock(work, os.path.join(work, ".pass.lock"))
     side = out + ".pass.json"
     identity = {"arms": arms, "tasks": tasks, "runs": runs}
+    if several:
+        identity["model"] = ev["model"]
     if os.path.exists(side):
         kept = json.load(open(side))
         if {k: kept.get(k) for k in identity} != identity:
@@ -257,7 +285,26 @@ def main(argv):
     keep_awake = caffeinate()
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, stop_current)
+    if (ev.get("sandbox") or {}).get("pig_state") == "read":
+        # PiG's compiled extensions are closed to the pass's runs, so they are
+        # compiled now: a pass that starts cold loses every row.
+        warm = subprocess.run([sys.executable, "-m", "pigbench.run", os.path.join(bench, "eval"), "--warm", "--model", ev["model"]],
+                              stdin=subprocess.DEVNULL, capture_output=True, text=True, env=env)
+        print(warm.stdout.strip(), flush=True)
+        if warm.returncode != 0:
+            print("halt: the arms could not be warmed\n%s" % warm.stderr.strip()[-800:], file=sys.stderr, flush=True)
+            if keep_awake:
+                keep_awake.terminate()
+            hold.close()
+            return HALTED
+    lost = 0
     for arm, task, n in plan:
+        if a.halt_after and lost >= a.halt_after:
+            print("halt: %d slots in a row were given up on; the pass stops here and can be resumed" % lost, file=sys.stderr, flush=True)
+            if keep_awake:
+                keep_awake.terminate()
+            hold.close()
+            return HALTED
         status, attempts = state(out, arm, task, n)
         if status == "done":
             print("skip %s %s %s" % (arm, task, n), flush=True)
@@ -265,16 +312,16 @@ def main(argv):
         tries = 0
         while tries <= retries:
             tries += 1
-            clear_slot(work, arm, task, n)
+            clear_slot(work, tag(arm), task, n)
             status, attempts = state(out, arm, task, n)
             if status == "done":
                 print("skip %s %s %s (finished while the previous run was waited for)" % (arm, task, n), flush=True)
                 break
             print("run %s %s %s attempt %d" % (arm, task, n, tries), flush=True)
-            pidfile = slot_pid(work, arm, task, n)
+            pidfile = slot_pid(work, tag(arm), task, n)
             proc = subprocess.Popen([sys.executable, "-m", "pigbench.run", os.path.join(bench, "eval"),
-                                     "--arm", arm, "--task", task, "--run", str(n), "--out", out],
-                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env,
+                                     "--arm", arm, "--task", task, "--run", str(n), "--out", out, "--model", ev["model"]],
+                                    stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env,
                                     start_new_session=True)
             CURRENT.update(pid=proc.pid, slot=pidfile)
             with open(pidfile, "w") as f:
@@ -290,10 +337,13 @@ def main(argv):
             status, attempts = state(out, arm, task, n)
             if status == "done":
                 break
+        lost = 0 if status == "done" else lost + 1
         if status != "done":
             print("gave up on %s %s %s after %d attempts" % (arm, task, n, tries), file=sys.stderr, flush=True)
     if keep_awake:
         keep_awake.terminate()
+    # The next model's pass takes the lock again.
+    hold.close()
     rows = done_rows(out)
     missing = []
     for task in tasks:
